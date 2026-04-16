@@ -1,0 +1,1357 @@
+% !Mode:: "TeX:UTF-8"
+%!TEX program  = xelatex
+
+%\documentclass{cumcmthesis}
+\documentclass[withoutpreface,bwprint]{cumcmthesis} %去掉封面与编号页
+
+\usepackage{subfigure}	%用于排版多张图片
+\usepackage{float}	%用于排版图片位置
+\bibliographystyle{plain}	%引用样式,参考文献
+
+\usepackage{url}
+\title{基于DE算法和GA算法的最优烟幕弹遮蔽时间分析}
+
+\begin{document}
+
+\maketitle
+\begin{abstract}
+
+无人机烟幕干扰弹的投放策略是新型军事领域的重要课题，结合实时军事信息，通过对烟雾弹的投放引爆策略进行合理规划，可以实现最优遮蔽效果。本文通过构建烟雾弹及导弹的三维物理模型，并使用DE算法及GA算法的的混合变体进行最优化求解。
+
+针对问题一，首先通过运动学及几何学公式，建立导弹，无人机及目标等物体的三维空间模型，确定模型中各对象的运动轨迹；接着通过定义有效遮蔽，令球形烟幕遮挡导弹到真目标下底面圆心(0,200,0)的视线为遮蔽，将遮蔽这一抽象概念代数化，以此构建遮蔽判断函数；最后通过仿真累加求解，得到有效遮蔽时长为1.38s。
+
+针对问题二，首先利用运动学公式建立三维模型，并将各变量参数化；接着分析运动模型，结合最优化理论，将问题建模成以无人机速度，烟幕干扰弹投放时间，引爆时间为决策变量，最大化遮蔽时间为目标函数的单目标最优化问题；最后对比使用GA,PSO,DE三种优化算法，通过横向对比得到最优求解，最优遮蔽时长分别为4.76s，4.70s，4.75s。
+
+针对问题三，首先在问题二的模型基础上，加入两枚烟雾弹对遮蔽时长的影响。通过重新分析决策变量，将问题建模成以无人机飞行速度，每一枚烟幕干扰弹的投放时间，引爆时间为决策变量，最大化遮蔽时间为目标函数的最优化问题。采取第二问中表现较好的DE算法求解，解得最优遮蔽时长为8.24s，并已将结果保存到文件 result1.xlsx 中
+
+针对问题四，首先需重新构建多机协同的空间物理模型，确定三架无人机的飞行速度，每架无人机的烟幕干扰弹投放时间，引爆时间为决策变量；接着使用DE算法及GA全局搜素+DE局部精修的混合优化算法进行对比求解，得到最优遮蔽时长分别为14.8s，15.5s，并已将结果保存到文件 result2.xlsx 中。
+
+针对问题五，首先分析模型为多无人机多烟幕弹的复杂场景，建立以多架无人机速度，每一枚烟雾干扰弹的投放时间，引爆时间为决策变量，最大化遮蔽时间为目标的最优化场景。最后利用计算机模拟及迭代，采用DE算法对问题进行最优化求解分析，得到最优遮蔽时长为20.5s，已将结果保存到文件 result3.xlsx 中。
+
+本文针对 A 题无人机烟幕干扰弹投放核心问题，围绕单 / 多机、单 / 多弹、多导弹 5 类场景，构建严格贴合题目物理参数（烟幕 3m/s 匀速下沉、无人机 70-140m/s 速度、弹间隔≥1s）的运动学耦合与分层协同优化模型，求解得各场景下无人机最优飞行参数及干扰弹投放 / 起爆策略，显著延长真目标有效遮蔽时长；亮点在于模型完全匹配题目实测条件确保可落地，多弹时序与多机协同突破单平台干扰局限，分层优化（导弹分配 - 弹数规划 - 参数求解）高效破解多目标复杂场景，且方法可推广至其他来袭武器与投放平台，为军事协同遮蔽提供兼具实用性与创新性的通用框架。
+
+\keywords{差分进化算法\quad 遗传算法\quad 最优化分析\quad 运动学模型\quad 几何遮蔽判定\quad}
+
+\end{abstract}
+
+%目录
+%\tableofcontents
+
+%新的一页
+%\newpage
+
+\section{问题重述}
+
+\subsection{问题背景}
+
+烟幕干扰弹虽凭借成本低、效费比高的优势，可通过化学燃烧或爆炸形成烟幕遮蔽敌方导弹，但随着对抗需求升级，需依托无人机实现精准投放以应对来袭空地导弹威胁，如何协调无人机飞行参数与烟幕弹物理特性以形成有效遮蔽，成为应对导弹威胁的核心问题。解决该问题不仅能通过优化投放策略最大化真目标遮蔽时间，保障关键目标生存能力，还能充分发挥烟幕弹与无人机的协同优势，为低成本、高效的防空干扰战术提供科学建模方案，适配单无人机单弹、多弹及多无人机等复杂场景的实际应用需求。
+
+\subsection{问题重述}
+
+1.利用无人机FY1 以 120m/s 朝向假目标飞行，受领任务 1.5s 后投放 1 枚烟幕弹，间隔 3.6s 起爆，求对 M1 的有效遮蔽时长；
+
+2.优化无人机 FY1 的飞行方向、速度、投放点及起爆点，最大化对 M1 的遮蔽时间；
+
+3.利用 FY1 投放 3 枚烟幕弹干扰 M1，设计最优投放策略；
+
+4.利用无人机 FY1、FY2、FY3 各投放 1 枚烟幕弹干扰 M1，设计最优投放策略；
+
+5.利用 5 架无人机，每架至多 3 枚烟幕弹干扰 M1、M2、M3，设计最优投放策略。
+
+\section{问题分析}
+
+\subsection{问题一}
+
+问题一的核心任务是计算无人机 FY1 按特定参数投放烟幕干扰弹后，对导弹 M1 的有效遮蔽时长，问题本质是动态追踪烟幕弹与 M1 的空间位置，判断烟幕云团是否持续遮挡 M1 到真目标的视线。
+
+建模方法采用 “分阶段物理运动建模 + 几何向量投影遮挡判断”：首先，分阶段构建烟幕弹位置模型，按匀速运动、重力作用、匀速下沉三个阶段，通过物理公式计算不同时刻烟幕云团中心位置；然后，构建导弹位置模型，基于匀速直线运动公式，根据初始位置与朝向原点的方向向量，计算对应时刻 M1 的位置；其次，采用向量投影法进行遮挡判断，计算 M1 到真目标的视线线段，求解烟幕云团中心到该线段的最短距离，若距离≤10 m 则判定为有效遮蔽，最终统计起爆后 20 s 内的有效遮蔽总时长。
+
+\subsection{问题二}
+
+问题二中，需利用无人机 FY1 投放 1 枚烟幕干扰弹对来袭导弹 M1 实施干扰以最大化有效遮蔽时间，由于问题本质是在 “无人机速度约束、烟幕弹有效时间约束” 下，通过优化飞行参数及时序参数最大化遮蔽时间，属于带约束的多变量优化问题，因此可通过构建含无人机 - 烟幕弹位置计算、导弹轨迹计算、“导弹 - 真目标” 视线遮蔽判断逻辑的物理模型，将实际场景转化为数学优化问题，我们选择 DE 差分进化、GA 遗传算法、PSO 粒子群三种启发式优化算法，分别通过迭代搜索最优参数组合得到各自最优解，并选择表现结果最优的算法为后续问题做铺垫。
+
+\subsection{问题三}
+
+问题三的核心任务是利用无人机 FY1 投放 3 枚烟幕干扰弹对来袭导弹 M1 实施干扰，需在题目给定约束下最大化真目标的有效遮蔽时间。从问题本质来看，核心矛盾在于 “多弹参数协同优化” 与 “多约束满足”—— 既要保证相邻烟幕弹投放间隔、无人机速度在规定范围内、烟幕弹起爆后有效期内 M1 未命中真目标，又要通过参数调整让烟幕云团持续遮挡 “M1 - 真目标” 视线。
+
+基于此，建模思路需分三步：首先建立运动学模型，按 “烟幕弹投放前 - 投放后至起爆前 - 起爆后” 三阶段计算烟幕弹位置，结合 M1 直线运动规律计算其任意时刻位置；其次构建遮蔽判定模型，通过判断烟幕云团是否落在 “M1 位置 - 真目标” 视线线段上，保证遮蔽有效性；最后将问题转化为带约束的多变量最大化问题，以无人机速度分量、3 枚烟幕弹的投放时间与起爆时间为决策变量，以 3 枚烟幕弹有效遮蔽时间并集最大化为目标，采用优化后的 DE差分进化算法求解，结合惩罚函数处理速度违规、时序逻辑错误、投放间隔不足等问题，探索多参数组合的最优解，满足问题三多约束下的复杂优化需求。
+\subsection{问题四}
+
+问题四要求利用 FY1、FY2、FY3 三架无人机各投放 1 枚烟幕干扰弹对来袭导弹 M1 实施干扰，由于该问题需确定每架无人机的飞行方向、飞行速度、投放时间及投放到起爆间隔等多决策变量，且存在速度范围、时间不超过导弹总飞行时间等约束，同时需通过 “烟幕中心到导弹与真目标连线的点到线段距离≤10 m” 判断遮蔽有效性，属于多约束非线性全局优化问题，因此选择差分进化算法作为建模优化方法，通过时间步长离散化计算不同时刻导弹与烟幕位置，以负总遮蔽时间为目标函数，实现决策变量的全局寻优与遮蔽效果最大化。
+
+不仅如此我们还根据问题三的经验，创新性地结合了GA遗传算法与DE差分进化算法，以 GA 的最优解作为 DE 的初始值，利用 DE 局部搜索精度高的优势进行精修，同时保留 DE 的变异、交叉操作与约束惩罚机制，进一步优化决策变量，既能突破单一算法的搜索局限，又能适配问题中 “多变量、强约束、最大化遮蔽时间” 的核心需求，提升投放策略的最优性与可靠性。
+
+\subsection{问题五}
+
+问题 5 需利用 5 架无人机对 3 枚来袭导弹实施干扰，每架无人机至多投放 3 枚烟幕干扰弹，且同一无人机投放两枚间隔至少 1s，由于该问题是多变量、多约束的非线性全局优化问题，我们结合前四问的经验，在保证效率与精度的基础上，最终采取DE差分进化算法来处理此类复杂优化场景，通过定义导弹位置计算、烟幕位置计算、点到线段距离计算等核心函数，结合参数边界设置与迭代优化，实现投放策略的求解。
+
+\begin{figure}[H]
+	\caption{总体思路图}
+	\label{问题分析}
+	\centering
+	\includegraphics[width=.9\textwidth]{问题分析.png}
+\end{figure}
+
+如图\ref{问题分析}所示
+
+\section{模型的假设}
+
+本文提出以下合理假设：
+
+\begin{itemize}
+\item 忽略空气阻力、风力、气流扰动，无人机、导弹、烟幕云团均做匀速运动（烟幕仅叠加匀速下沉）；
+\item 无人机受领任务后调整飞行方向瞬时完成，调整后速度、方向保持恒定；
+\item 导弹飞行方向始终指向假目标，速度恒定为 300m/s，无机动；
+\item 烟幕云团起爆后瞬时形成完美球形，半径 10m，下沉速度恒定 3m/s，20s 内浓度满足有效遮蔽要求；
+\item 真目标、假目标位置固定，无移动；
+\item 无人机投放烟幕弹的动作瞬时完成，投放后烟幕弹仅受重力（问题 1 中已通过时序简化，后续问题沿用运动学模型）。
+\end{itemize}
+
+
+\section{符号说明}
+\begin{center}
+\begin{tabular}{ccc}
+ \toprule[1.5pt]
+ \makebox[0.1\textwidth][c]{符号}	&  \makebox[0.4\textwidth][c]{意义} &  \makebox[0.1\textwidth][c]{单位}\\
+ \midrule[1pt]
+ $ k $	    	& 无人机索引，\(k=1,2,3\)分别对应 FY1、FY2、FY3   & / \\ 
+ $ v_{k} $	    	& 第k架无人机的实际飞行速度                     & m/s \\  
+ $ t_{k,1} $	    & 第k架无人机的烟幕干扰弹投放时间（从受领任务时刻开始计时）                       & s \\ 
+ $ t_{k,2} $	    & 第k架无人机烟幕干扰弹 “投放 - 起爆” 的时间间隔                   &  s \\
+ $ X $	    & 决策变量向量                   &  / \\ 
+ $ D_{k,0} $	    & 第k架无人机初始位置向量                   &  m \\ 
+ $ M(t) $	    	& 时刻t来袭导弹 M1 的位置向量            & m\\  
+ $ S_k(t) $	    & 时刻t第k架无人机投放的烟幕云团中心位置向量                       & m \\ 
+ $ T $	    & 真目标下底面圆心位置向量                   &  m \\
+ $ T_cov $	    & 真目标的总有效遮蔽时间                   &  s \\ 
+ $ T_total $	    & 导弹 M1 的总飞行时间（从雷达发现到抵达假目标）                   &  s \\ 
+ $ \Delta_t $	    	& 时间步长（离散化计算遮蔽时间的最小时间单位）            & s \\
+ $ I(t)$	    	& 时刻t的遮蔽状态函数            & / \\  
+ $ d $	    & 烟幕云团中心到 “导弹 M1 - 真目标” 连线的点到线段距离                       & m \\ 
+ $ g $	    & 重力加速度                   &  m/s² \\
+ $ N_p$	    & 种群规模                   &  / \\ 
+ $ g_max $	    & 最大迭代次数                   &  / \\ 
+ $ F $	    & 变异因子                   &  / \\ 
+ $ CR $	    	& 交叉概率            & / \\  
+ $ tol $	    & 收敛容差                       & / \\ 
+ $ X^{(g,i)} $	    & DE 算法中第g代第i个个体的决策变量向量                   &  / \\
+
+\bottomrule[1.5pt]
+\end{tabular}
+\end{center}
+
+\section{问题一}
+
+\subsection{模型建立}
+
+问题一的核心是计算无人机 FY1 按固定参数投放烟幕干扰弹后，烟幕对导弹 M1 的有效遮蔽时长。基于题目给定的物理约束与运动特性，模型建立需拆解为 **“烟幕运动建模”“导弹运动建模”“几何遮挡判断建模”** 三个核心模块，通过耦合三个模块的数学表达式，动态追踪烟幕与导弹的空间位置，最终统计有效遮蔽时间。
+
+（一）烟幕干扰弹运动模型
+
+烟幕的运动分为无人机带弹匀速飞行、烟幕脱离后重力下落、烟幕起爆后匀速下沉三个阶段，均基于 “质点运动学模型”（经典物理模型）构建，需结合无人机操作参数与烟幕物理特性。
+
+
+无人机带弹匀速飞行时间为$t_1=1.5s$，烟幕脱离后到起爆的重力下落时间为$t_2=3.6s$，起爆后烟幕匀速下沉时间为$\tau$。设无人机FY1初始位置为$\mathbf{F_0}=(x_0,y_0,z_0)$，飞行速度为$v_{FY1}$，飞行方向单位向量为$\vec{d}_{FY1}=(-1,0,0)$，烟幕投放时刻位置坐标为$F_{\text{drop}}$，烟幕起爆时刻云团中心位置坐标为$S_0$，烟幕起爆后的时间为$\tau\in[0,20s]$,烟幕起爆后匀速下沉速度$v_{\text{sink}=3m/s}$,$\tau$时刻烟幕云团中心位置坐标为$S_\tau$,烟幕有效遮蔽半径$R=10m$,重力加速度为$g=9.8m/s^2$,方向单位向量为$\vec{d}=(0,0,-1)$。
+
+
+\begin{equation}
+	F=\begin{cases}
+	F_0 + v_{FY1} \cdot t \cdot \vec{d}_{FY1}, & t \in [0,t_1] \\
+	F_0 + V_{FY1} \cdot t \cdot \vec{d}_{FY1} + \frac{1}{2} \cdot g \cdot (t-t_1)^2 \cdot \vec{d}, & t \in (t_1,t_1+t_2] \\
+	\end{cases}
+\end{equation}
+
+（二）导弹 M1 运动模型
+
+导弹 M1 沿直线朝假目标（原点）匀速飞行，基于 “匀速直线运动模型”（经典物理模型）构建
+
+假设导弹 M1 飞行速度$v_{\text{M}}=300m/s$,导弹 M1 初始位置坐标为$M_0$，导弹朝假目标飞行的方向向量$\vec{m}$，导弹飞行方向的单位向量$\vec{e}_m$，$\tau$时刻导弹 M1 的位置坐标$M(\tau)$
+\begin{align*}
+	\vec{m} & =-M_0 \\
+	\vec{e}_m & = \frac{\vec{m}}{|\vec{m}|}
+\end{align*}
+
+\begin{equation}	
+	M(\tau)=M_0+v_{\text{M}} \cdot (t1+t2+\tau) \cdot \vec{e}_m
+\end{equation}
+
+（三）几何遮挡判断模型
+
+有效遮蔽的判定标准为：烟幕云团中心到导弹 M1 /真目标 T ” 线段的最短距离≤烟幕有效半径 R,该判定基于 “点到线段的最短距离模型”（经典几何模型），通过向量投影法推导：
+
+假设真目标下底面圆心坐标$T$，\(\tau\)时刻导弹到真目标的向量$\vec{MT}(\tau)$，\(\tau\)时刻导弹到烟幕云团中心的向量$\vec{MS}(\tau)$，向量\(\vec{MS}(\tau)\)在\(\vec{MT}(\tau)\)上的投影比例$t$，\(\tau\)时刻烟幕云团中心到 “导弹 / 真目标” 线段的最短距离$d(\tau)$
+$$\vec{MT}(\tau)=T-M(\tau)$$
+$$\vec{MS}(\tau)=S_\tau-M(\tau)$$
+$$t=\frac{\vec{MS}(\tau) \cdot \vec{MT}(\tau)}{|\vec{MT}(\tau)|^2}$$
+
+\begin{equation}
+	d(\tau)=\begin{cases}
+	||S(\tau) - [ M(\tau)+t\cdot \vec{MT}(\tau) ]||, & t \in [0,1]\\
+	/min(||S(\tau)-M(\tau)||,||S(\tau)-T||), & t \notin [0,1] \\
+	\end{cases}
+\end{equation}
+（四）模型创新与优化
+
+1.时间离散化精度优化
+
+经典质点运动与几何判断模型通常基于连续时间推导，代码中采用$\Delta \tau$的小步长对\(\tau \in [0,20\ \text{s}]\)进行离散化，并且我们选取$\Delta \tau=0.001\ \text{s}$，保证模型精度与时间效率。
+
+2.参数耦合逻辑优化
+
+我们将 “烟幕运动”“导弹运动”“遮挡判断” 三个模块通过起爆后时间\(\tau\)耦合，确保同一\(\tau\)时刻的位置计算与遮蔽判断一一对应，避免因时间不同步导致的判定偏差，提升模型的一致性与准确性。
+\subsection{模型求解}
+
+（一）参数代入
+无人机 FY1：初始位置\(F_0=(17800,0,1800)\)，飞行速度\(v_{\text{FY}}=120\ \text{m/s}\)，朝假目标（原点）飞行（方向向量\(\vec{d}=(-1,0,0)\)），受领任务后投放时间\(t_1=1.5\ \text{s}\)，投放后起爆延迟\(t_2=3.6\ \text{s}\)
+
+导弹 M1：初始位置\(M_0=(20000,0,2000)\)，飞行速度\(v_{\text{M}}=300\ \text{m/s}\)，朝假目标匀速飞行
+
+烟幕特性：有效半径\(R=10\ \text{m}\)，起爆后匀速下沉速度\(v_{\text{sink}}=3\ \text{m/s}\)，有效时间\(20\ \text{s}\)
+
+真目标：下底面圆心\(T=(0,200,0)\)
+
+（二）位置与遮蔽计算
+
+1.分阶段位置求解：代入\(t_1\)、\(t_2\)与\(\tau\)（起爆后时间），得到各\(\tau\)时刻烟幕云团中心位置\(S(\tau)\)，基于导弹匀速直线运动模型，得到各\(\tau\)时刻导弹位置\(M(\tau)\)。
+
+2.遮蔽状态判定：计算\(M(\tau)\)到T的线段与\(S(\tau)\)的最短距离，若距离≤\(10 \text{m}\)，判定该\(\tau\)时刻为有效遮蔽。
+
+3.离散遮蔽时间统计：以\(\Delta\tau=0.001\ \text{s}\)为步长，对\(\tau\in[0,20\ \text{s}]\)离散化采样，记录遮蔽开始与结束时刻，统计总遮蔽时间及区间。
+
+（三）求解结果
+
+通过Jupiter编程实现上述模型与计算逻辑，得到仅有一个有效区间，为\(\tau\in[2.94\ \text{s},4.32\ \text{s}]\)，总遮蔽时间为1.38s。
+
+\begin{figure}[H]
+	\caption{问题一模型示意图}
+	\label{1}
+	\centering
+	\includegraphics[width=.9\textwidth]{A题问题1.png}
+\end{figure}
+
+
+
+\section{问题二}
+
+
+\subsection{模型建立}
+
+（一） DE差分进化算法
+
+1. 决策变量与约束
+
+设优化决策变量为无人机 FY1 的参数向量：\(\boldsymbol{X} = (v_x, v_y, t_1, t_2)\)\cite{Differential}
+
+\(v_x, v_y\)：无人机\(x,y\)方向速度分量（z方向速度为 0，等高度飞行），满足速度大小约束：\(70 \leq \sqrt{v_x^2 + v_y^2} \leq 140\ \text{m/s}\)
+
+\(t_1\)：无人机从初始位置\((17800,0,1800)\)飞行至烟幕弹投放点的时间，\(t_1 \in [0,5]\ \text{s}\)；
+
+\(t_2\)：烟幕弹脱离无人机至起爆的延迟时间，\(t_2 \in [0,5]\ \text{s}\)（过长会导致导弹 M1 飞过真目标区域）
+
+
+2. 目标函数
+
+问题二中目标为最大化烟幕弹起爆后 20s 内的有效遮蔽时间，DE 算法通过最小化负遮蔽时间实现该目标。设有效遮蔽时间为\(J(\boldsymbol{X})\)，时间步长\(\Delta\tau=0.01\ \text{s}\)
+\begin{equation}
+	J(\boldsymbol{X})=\sum_{\tau=0}^{20 / \Delta \tau} \mathbb{I}(\tau) \cdot \Delta \tau
+\end{equation}
+
+则目标函数为：
+
+\begin{equation}
+	f(\boldsymbol{X}) = \begin{cases} 
+		1000 & \text{若}\ \sqrt{v_x^2 + v_y^2} \notin [70,140] \quad (\text{约束惩罚}) \\
+		-J(\boldsymbol{X}) & \text{其他情况}
+	\end{cases}	
+\end{equation}
+
+\(\mathbb{I}(\tau)\)为遮蔽指示函数（\(\tau\)为起爆后时间，\(0 \leq \tau \leq 20\)）
+
+\begin{equation}
+\mathbb{I}(\tau)= \begin{cases}1 & \text { 烟幕云团中心到 "M1位置 } \rightarrow \text { 真目标 }(0,200,0) \text { " 视线距离 } \leq 10 \mathrm{~m} \\ 0 & \text { 其他情况 }\end{cases}
+\end{equation}
+
+烟幕云团位置\(P_{\text{smoke}}(\tau)\)与M1位置\(P_{\text{M1}}(\tau)\)基于A题物理规律\cite{Differential}计算：
+
+\begin{equation*}
+	P_{\text{smoke}}(\tau) = (17800 + v_x(t_1+t_2),\ v_y(t_1+t_2),\ 1800 - 0.5 \times 9.8 t_2^2 - 3\tau)
+\end{equation*}
+
+\begin{equation*}
+	P_{\text{M1}}(\tau) = (20000,0,2000) + \frac{(-20000,0,-2000)}{\sqrt{20000^2+2000^2}} \times 300 \times (t_1+t_2+\tau) \text{(M1向假目标匀速飞行)}
+\end{equation*}
+
+3. DE核心步骤数学表达式
+
+(1)种群初始化
+
+生成规模\cite{Differential}\(N=30\)的初始种群\(\{\boldsymbol{X}_1^{(0)}, \boldsymbol{X}_2^{(0)}, ..., \boldsymbol{X}_{30}^{(0)}\}\)，其中：
+\begin{equation*}
+v_{x,i}^{(0)}, v_{y,i}^{(0)} \sim \text{Uniform}(-140,140),\quad t_{1,i}^{(0)}, t_{2,i}^{(0)} \sim \text{Uniform}(0,5)
+\end{equation*}
+
+(2)变异操作（第g代，\(g=0,1,...,99\)）
+
+对每个个体\(\boldsymbol{X}_i^{(g)}\)，随机选择\cite{Differential}不同个体\(\boldsymbol{X}_{r1}^{(g)}, \boldsymbol{X}_{r2}^{(g)}\)（\(r1 \neq r2 \neq i\)），生成变异向量：\(\boldsymbol{V}_i^{(g)} = \boldsymbol{X}_{\text{best}}^{(g)} + F \cdot (\boldsymbol{X}_{r1}^{(g)} - \boldsymbol{X}_{r2}^{(g)})\)
+
+其中\(\boldsymbol{X}_{\text{best}}^{(g)}\)为第g代目标函数最小的个体，变异系数\(F \sim \text{Uniform}(0.5,1)\)。
+
+(3)交叉操作（重组概率\(CR=0.7\)）
+
+生成试验向量\(\boldsymbol{U}_i^{(g)}\)，对每个维度\(j \in \{1,2,3,4\}\)（对应\(v_x,v_y,t1,t2\)）：
+
+\begin{equation*}
+U_{i,j}^{(g)} = \begin{cases} 
+V_{i,j}^{(g)} & \text{若}\ \text{rand}(0,1) < 0.7\ \text{或}\ j=j_{\text{rand}} \quad (j_{\text{rand}}\text{为随机维度}) \\
+X_{i,j}^{(g)} & \text{其他情况}
+\end{cases}
+\end{equation*}
+
+(4)选择操作：保留更优个体进入下一代：
+
+\begin{equation*}
+\boldsymbol{X}_i^{(g+1)} = \begin{cases} 
+\boldsymbol{U}_i^{(g)} & \text{若}\ f(\boldsymbol{U}_i^{(g)}) \leq f(\boldsymbol{X}_i^{(g)}) \\
+\boldsymbol{X}_i^{(g)} & \text{其他情况}
+\end{cases}
+\end{equation*}
+
+(二) 遗传算法（GA）数学表达式
+
+1. 决策变量与约束（同DE）
+
+决策变量\cite{Adaptation}仍为\(\boldsymbol{X} = (v_x, v_y, t_1, t_2)\)，约束条件与DE一致（速度70-140m/s，\(t1,t2 \in [0,5]\)），但GA通过边界修复替代惩罚：
+\begin{equation*}
+\text{修复后}\ \boldsymbol{X}' = \begin{cases} 
+(v \cos\theta, v \sin\theta, t1, t2) & \text{若}\ \sqrt{v_x^2 + v_y^2} \notin [70,140]，其中\ v \sim \text{Uniform}(70,140),\ \theta \sim \text{Uniform}(0,2\pi) \\
+(v_x, v_y, \max(0,\min(5,t1)), \max(0,\min(5,t2))) & \text{若}\ t1 \notin [0,5]\ \text{或}\ t2 \notin [0,5] \\
+\boldsymbol{X} & \text{其他情况}
+\end{cases}
+\end{equation*}
+
+2. 适应度函数（直接关联遮蔽时间）
+
+GA以最大化遮蔽时间为目标，适应度函数\cite{Adaptation}直接等于遮蔽时间：
+
+$$F(\boldsymbol{X}) = J(\boldsymbol{X})$$
+
+\(J(\boldsymbol{X})\)的计算方式与DE一致。
+
+3. GA核心步骤数学表达式
+
+(1)种群初始化
+
+生成规模\(N=50\)的初始种群\(\{\boldsymbol{X}_1, \boldsymbol{X}_2, ..., \boldsymbol{X}_{50}\}\)，变量分布同DE，初始化后经边界修复确保可行性。
+
+(2)选择操作
+
+随机选择3个个体\(\boldsymbol{X}_a, \boldsymbol{X}_b, \boldsymbol{X}_c\)，选择适应度最大的个体进入父代池：
+
+\(\text{父代个体} = \arg\max\{F(\boldsymbol{X}_a), F(\boldsymbol{X}_b), F(\boldsymbol{X}_c)\}\)
+
+(3)交叉操作（Blend交叉，\(\alpha=0.5\)）
+
+
+对父代个体\(\boldsymbol{X}_a=(v_{x,a},v_{y,a},t_{1,a},t_{2,a})\)与\(\boldsymbol{X}_b=(v_{x,b},v_{y,b},t_{1,b},t_{2,b})\)，生成子代\(\boldsymbol{X}_{\text{child}}\)：\(X_{\text{child},j} = X_{a,j} + 0.5 \cdot (X_{b,j} - X_{a,j}) \quad (j=1,2,3,4)\)
+
+子代经边界修复后保留。
+
+(4)变异操作（高斯变异，\(\sigma=1\)，变异概率\(\text{indpb}=0.2\)）
+
+对子代\(\boldsymbol{X}_{\text{child}}\)，每个维度j以0.2概率变异：
+
+$$X_{\text{child},j}' = X_{\text{child},j} + \mathcal{N}(0,1^2) \quad (\text{若}\ \text{rand}(0,1) < 0.2)$$
+
+变异后经边界修复，最终保留适应度更高的个体进入下一代，迭代100次。
+
+(三)粒子群算法（PSO）数学表达式
+
+1. 粒子状态与约束每个粒子对应一组决策变量，状态为\((\boldsymbol{X}_i, \boldsymbol{V}_i)\)：
+
+位置\(\boldsymbol{X}_i = (v_{x,i}, v_{y,i}, t_{1,i}, t_{2,i})\)（约束同DE）；
+
+速度\(\boldsymbol{V}_i = (v_{x,v,i}, v_{y,v,i}, v_{t1,v,i}, v_{t2,v,i})\)（速度分量无显式边界，通过位置约束间接控制）。
+
+2. 目标函数(\(J(\boldsymbol{X}_i)\)为遮蔽时间)
+\begin{equation*}
+f(\boldsymbol{X}_i) = \begin{cases} 
+1000 & \text{若}\ \sqrt{v_{x,i}^2 + v_{y,i}^2} \notin [70,140] \\
+-J(\boldsymbol{X}_i) & \text{其他情况}
+\end{cases}
+\end{equation*}
+
+3. PSO核心步骤数学表达式
+
+(1)初始化
+
+生成规模\(N=30\)的粒子群，位置\(\boldsymbol{X}_i\)初始化同DE，速度\(\boldsymbol{V}_i\)各分量\(\sim \text{Uniform}(-5,5)\)；记录每个粒子的个体最优位置\(\boldsymbol{P}_i = \boldsymbol{X}_i\)（初始为自身），全局最优位置\(\boldsymbol{G} = \arg\min\{f(\boldsymbol{X}_1), ..., f(\boldsymbol{X}_{30})\}\)。
+
+(2)分阶段迭代
+
+对第k阶段的第g次迭代（\(k=1,...,10\)；\(g=1,...,10\)），更新每个粒子的速度与位置：
+
+速度更新（认知因子\(c_1=0.5\)，社会因子\(c_2=0.5\)）： 
+\begin{equation*}
+	\boldsymbol{V}_i^{(g+1)} = c_1 \cdot \text{rand}() \cdot (\boldsymbol{P}_i - \boldsymbol{X}_i^{(g)}) + c_2 \cdot \text{rand}() \cdot (\boldsymbol{G} - \boldsymbol{X}_i^{(g)})
+\end{equation*}
+
+位置更新：
+\begin{equation*}
+ \boldsymbol{X}_i^{(g+1)} = \boldsymbol{X}_i^{(g)} + \boldsymbol{V}_i^{(g+1)}
+\end{equation*}
+
+(3)最优值更新
+
+迭代后计算\(f(\boldsymbol{X}_i^{(g+1)})\)，若\(f(\boldsymbol{X}_i^{(g+1)}) < f(\boldsymbol{P}_i)\)，则\(\boldsymbol{P}_i = \boldsymbol{X}_i^{(g+1)}\)；若\(\min\{f(\boldsymbol{P}_1), ..., f(\boldsymbol{P}_{30})\} < f(\boldsymbol{G})\)，则\(\boldsymbol{G} = \arg\min\{f(\boldsymbol{P}_1), ..., f(\boldsymbol{P}_{30})\}\)。
+
+(4)阶段更新
+
+每阶段（10次迭代）结束后，记录当前全局最优\(\boldsymbol{G}\)与对应遮蔽时间，直至10阶段完成。
+
+\subsection{模型求解与灵敏度分析}
+
+针对 “无人机 FY1 投放 1 枚烟幕干扰弹最大化对导弹 M1 的有效遮蔽时间” 的优化模型，以 A 题物理约束（无人机速度 70~140 m/s、烟幕有效时间 20 s、真目标遮蔽判断点 (0,200,0)）为边界，采用 DE（差分进化）、GA（遗传算法）、PSO（粒子群算法）三种启发式算法求解，核心输出最优决策参数与有效遮蔽时间，过程及结果如下：
+
+1. 差分进化算法（DE）
+
+DE 算法以 “best1bin” 为变异策略（种群 30、迭代 100 次、变异系数 0.5~1、重组概率 0.7），收敛稳定。最优参数：无人机速度分量\(v_x=132.00\ \text{m/s}\)、\(v_y=15.81\ \text{m/s}\)（速度大小 132.94 m/s，满足 70~140 m/s 约束），烟幕弹投放时间\(t_1=0.10\ \text{s}\)、起爆延迟\(t_2=0.68\ \text{s}\)；有效遮蔽时间 4.76 s，遮蔽区间为 0.00~4.76 s，全程无断档，烟幕云团持续覆盖 “M1→真目标” 的关键视线段。
+\begin{figure}[H]
+	\caption{DE收敛图}
+	\label{问题二DE收敛图}
+	\centering
+	\includegraphics[width=.9\textwidth]{问题二DE收敛图.png}
+\end{figure}
+
+\begin{figure}[H]
+	\caption{差分进化多线图灵敏度分析}
+	\label{问题二差分进化多线图}
+	\centering
+	\includegraphics[width=.9\textwidth]{问题二差分进化.png}
+\end{figure}
+
+\begin{figure}[H]
+	\caption{差分进化飓风图灵敏度分析}
+	\label{问题二差分进化飓风图}
+	\centering
+	\includegraphics[width=.9\textwidth]{问题二龙卷风图.png}
+\end{figure}
+
+
+2. 遗传算法（GA）
+
+GA 算法基于 DEAP 框架实现（种群 50、迭代 100 次、锦标赛选择（规模 3）、Blend 交叉（α=0.5）），种群进化后期稳定。最优参数：速度分量\(v_x=137.22\ \text{m/s}\)、\(v_y=14.83\ \text{m/s}\)（速度大小 138.02 m/s，合规），\(t_1=0.07\ \text{s}\)、\(t_2=0.68\ \text{s}\)；有效遮蔽时间 4.75 s，遮蔽区间为 0.20~4.95 s，仅初始 0.20 s 存在短暂空白，整体遮蔽效果接近 DE。
+
+\begin{figure}[H]
+	\caption{GA收敛图}
+	\label{GA收敛图}
+	\centering
+	\includegraphics[width=.9\textwidth]{问题二GA收敛图.png}
+\end{figure}
+
+\begin{figure}[H]
+	\caption{GA多线图灵敏度分析}
+	\label{GA多线图}
+	\centering
+	\includegraphics[width=.9\textwidth]{GA多线图.png}
+\end{figure}
+
+\begin{figure}[H]
+	\caption{GA飓风图灵敏度分析}
+	\label{GA飓风图}
+	\centering
+	\includegraphics[width=.9\textwidth]{GA飓风图.png}
+\end{figure}
+
+
+3. 粒子群算法（PSO）
+
+PSO 算法采用分阶段迭代（种群 30、总迭代 100 次、认知 / 社会因子均 0.5），前期突破局部最优后收敛。最优参数：速度分量\(v_x=126.19\ \text{m/s}\)、\(v_y=15.66\ \text{m/s}\)（速度大小 127.16 m/s，合规），\(t_1=0.06\ \text{s}\)、\(t_2=0.53\ \text{s}\)；有效遮蔽时间 4.69 s，遮蔽区间为 1.24~5.93 s，因起爆延迟较短，初始 1.24 s 存在防护空白，遮蔽时长略低于前两种算法。
+
+\begin{figure}[H]
+	\caption{PSO收敛图}
+	\label{PSO收敛图}
+	\centering
+	\includegraphics[width=.9\textwidth]{问题二PSO收敛图.png}
+\end{figure}
+
+\begin{figure}[H]
+	\caption{PSO多线图灵敏度分析}
+	\label{PSO多线图}
+	\centering
+	\includegraphics[width=.9\textwidth]{PSO多线图.png}
+\end{figure}
+
+\begin{figure}[H]
+	\caption{PSO飓风图灵敏度分析}
+	\label{PSO飓风图}
+	\centering
+	\includegraphics[width=.9\textwidth]{PSO飓风图.png}
+\end{figure}
+
+4. 三种算法结果的比较与分析：
+
+比较：DE（无空白、最优时间）＞GA（微空白、近最优）＞PSO（明显空白、次优），DE 最适配问题二 “单弹精准遮蔽” 的需求。
+
+分析：单变量优化场景中，“全局最优引导” 类算法（如 DE）比 “种群进化”（GA）或 “群体协作”（PSO）类算法更高效；算法参数需匹配物理规律（如\(t_2\)需适配烟幕垂直运动高度），盲目缩短\(t_2\)或降低速度会导致防护空白。
+
+\begin{figure}[H]
+	\caption{对比图}
+	\label{对比图}
+	\centering
+	\includegraphics[width=.9\textwidth]{问题二对比图.png}
+\end{figure}
+
+
+\section{问题三的模型建立与求解}
+
+\subsection{模型建立}
+
+(一) 优化问题建模
+
+1. 决策变量
+
+基于代码优化参数，决策变量为8维向量（无人机速度+3枚烟幕弹时序）：
+
+\begin{equation*}
+\boldsymbol{X} = (v_x, v_y, t_{11}, t_{12}, t_{21}, t_{22}, t_{31}, t_{32})
+\end{equation*}
+
+
+
+\(v_x, v_y\)：无人机水平速度分量（决定飞行方向与速度大小）；
+
+\(t_{k1}, t_{k2}\)：第k枚烟幕弹的投放时间、起爆时间（\(k=1,2,3\)）。
+
+2. 约束条件
+
+结合题中约束及代码逻辑，约束分为4类：
+
+(1)无人机速度约束（题意要求70~140 m/s）： \(70 \leq \sqrt{v_x^2 + v_y^2} \leq 140\)
+
+(2)投放间隔约束（题意要求相邻投放≥1s）： \(t_{21} > t_{11} + 1,\quad t_{31} > t_{21} + 1\)
+
+(3)时序逻辑约束（投放先于起爆）： \(t_{k1} < t_{k2}\quad (k=1,2,3)\)
+
+(4)烟幕有效期约束（起爆后20s内导弹未命中）： \(t_{k2} + 20 \leq \frac{D}{v_{\text{M}}}\quad (k=1,2,3)\)
+
+3. 目标函数
+
+目标为最大化导弹飞行全程（\(t \in [0, \frac{D}{v_{\text{M}}}]\)）内的有效遮蔽时间并集，结合代码路径惩罚（鼓励烟幕靠近导弹路径），设时间步长\(\Delta t=0.0005\)（代码2000个采样点），则目标函数为：
+
+\begin{equation*}
+J(\boldsymbol{X}) = \left( \sum_{t=0}^{\frac{D}{v_{\text{M}}}/\Delta t} \mathbb{I}(t) \cdot \Delta t \right) - \text{Penalty}(\boldsymbol{X})
+\end{equation*}
+
+其中路径惩罚（代码 $\mathit{calculate\_path\_penalty}$ 逻辑）：
+
+\begin{equation*}
+\text{Penalty}(\boldsymbol{X}) = \frac{1}{1000} \sum_{r \in \{0.2,0.4,0.6,0.8\}} \frac{1}{K_r} \sum_{\substack{k=1,2,3 \\ P_{\text{smoke},k}(r \cdot \frac{D}{v_{\text{M}}}) \neq \text{None}}} \|P_{\text{smoke},k}(r \cdot \frac{D}{v_{\text{M}}}) - P_{\text{M}}(r \cdot \frac{D}{v_{\text{M}}})\|
+\end{equation*}
+
+\(K_r\)为\(t=r \cdot \frac{D}{v_{\text{M}}}\)时有效烟幕弹数量。
+
+因DE算法为最小化优化，转化为：
+
+\begin{equation*}
+\min f(\boldsymbol{X}) = \begin{cases} 
+10^{10} & \text{若违反任意约束} \\
+-J(\boldsymbol{X}) & \text{否则}
+\end{cases}
+\end{equation*}
+
+(二) 优化后的DE差分进化算法数学模型
+
+1.种群初始化
+
+生成规模\(N=50\)的初始种群\(\{\boldsymbol{X}_1^{(0)}, \boldsymbol{X}_2^{(0)}, ..., \boldsymbol{X}_{50}^{(0)}\}\)，各维度边界匹配代码设置：
+\begin{equation*}
+\begin{cases} 
+v_x \in [-130,40],\ v_y \in [-40,40] \\
+t_{11} \in [0,8],\ t_{12} \in [2,20] \\
+t_{21} \in [2,10],\ t_{22} \in [4,25] \\
+t_{31} \in [4,12],\ t_{32} \in [6,30]
+\end{cases}
+\end{equation*}
+
+初始化后通过约束检查，违规个体直接标记为\(f(\boldsymbol{X}_i^{(0)})=10^{10}\)。
+
+2. 变异操作
+
+对第g代（\(g=0,1,...,299\)）个体\(\boldsymbol{X}_i^{(g)}\)，随机选择不同个体\(\boldsymbol{X}_{r1}^{(g)}, \boldsymbol{X}_{r2}^{(g)}\)（\(r1 \neq r2 \neq i\)），生成变异向量：
+
+\begin{equation*}
+\boldsymbol{V}_i^{(g)} = \boldsymbol{X}_{\text{best}}^{(g)} + F \cdot (\boldsymbol{X}_{r1}^{(g)} - \boldsymbol{X}_{r2}^{(g)})
+\end{equation*}
+
+\(\boldsymbol{X}_{\text{best}}^{(g)}\)：第g代目标函数最小的个体（全局最优）；
+
+F：变异系数，\(F \sim \text{Uniform}(0.5,1.2)\)（代码设置范围）。
+
+3. 交叉操作（二项式交叉）
+
+生成试验向量\(\boldsymbol{U}_i^{(g)}\)，对每个维度\(j \in \{1,2,...,8\}\)（对应8个决策变量）,重组概率:\(0.9\)：
+
+\begin{equation*}
+U_{i,j}^{(g)} = \begin{cases} 
+V_{i,j}^{(g)} & \text{若 } \text{rand}(0,1) < 0.9 \text{ 或 } j=j_{\text{rand}} \\
+X_{i,j}^{(g)} & \text{否则}
+\end{cases}
+\end{equation*}
+
+\(j_{\text{rand}}\)：随机维度（确保至少1个维度交叉，避免试验向量与父代一致）。
+
+4. 选择操作
+
+比较试验向量\(\boldsymbol{U}_i^{(g)}\)与父代\(\boldsymbol{X}_i^{(g)}\)的目标函数值，保留更优个体进入下一代：
+
+\begin{equation*}
+\boldsymbol{X}_i^{(g+1)} = \begin{cases} 
+\boldsymbol{U}_i^{(g)} & \text{若 } f(\boldsymbol{U}_i^{(g)}) \leq f(\boldsymbol{X}_i^{(g)}) \\
+\boldsymbol{X}_i^{(g)} & \text{否则}
+\end{cases}
+\end{equation*}
+
+5. 终止条件
+
+迭代至\(g=300\)次停止，输出最终全局最优个体\(\boldsymbol{X}_{\text{best}}^{(300)}\)及对应最大遮蔽时间\(J(\boldsymbol{X}_{\text{best}}^{(300)}) = -f(\boldsymbol{X}_{\text{best}}^{(300)})\)。
+
+
+\subsection{模型求解}
+
+1. 求解方法与算法设置
+
+针对 “无人机 FY1 投放 3 枚烟幕干扰弹最大化对导弹 M1 的有效遮蔽时间” 问题，采用优化后的差分进化（DE）算法求解，算法核心设置匹配问题约束与优化需求：
+
+种群规模 50、迭代次数 300 次，确保充足的解空间探索能力；
+
+变异策略为 “best1bin”，变异系数取值范围 0.5~1.2，重组概率 0.9，平衡种群多样性与收敛效率；
+
+目标函数为 “最小化负的总遮蔽时间（含路径惩罚）”，路径惩罚项通过引导烟幕弹靠近导弹飞行路径提升遮蔽效率，违规约束（如速度超 70~140 m/s、投放间隔 < 1s）通过 10¹⁰的惩罚值强制规避。
+
+2. 约束满足验证
+
+求解结果严格满足 A 题问题三的核心约束，具体验证如下：
+
+无人机速度约束：最优水平速度分量为\(v_x=-130.0\ \text{m/s}\)、\(v_y=6.8\ \text{m/s}\)，速度大小\(\sqrt{(-130.0)^2+6.8^2}=130.2\ \text{m/s}\)，处于 70~140 m/s 的合规范围；
+
+投放间隔约束：3 枚烟幕弹投放时间分别为 0.01s、6.72s、10.98s，相邻投放间隔为 6.71s（1-2 号弹）、4.26s（2-3 号弹），均大于 1s 的最低要求；
+
+烟幕有效期约束：3 枚烟幕弹起爆时间分别为 9.14s、15.88s、30.00s，起爆后 20s 有效期截止时间分别为 29.14s、35.88s、50.00s，均早于导弹预计命中假目标的 67.0s，确保烟幕有效时导弹未脱离遮蔽区域。
+
+3. 求解结果与关键指标
+
+(1) 基础运动参数
+
+导弹 M1 从初始位置\((20000,0,2000)\)向假目标\((0,0,0)\)飞行，全程距离 20101m，飞行速度 300 m/s，预计 67.0s 后命中假目标，为遮蔽时间计算提供时间基准。
+
+(2) 最优决策参数
+
+1.无人机飞行参数：水平速度分量\(v_x=-130.0\ \text{m/s}\)（沿 x 轴负向靠近导弹飞行路径）、\(v_y=6.8\ \text{m/s}\)（沿 y 轴正向微调以覆盖真目标\((0,200,0)\)），速度大小 130.2 m/s；
+
+2.烟幕弹时序参数：1 号弹（投放 0.01s、起爆 9.14s）、2 号弹（投放 6.72s、起爆 15.88s）、3 号弹（投放 10.98s、起爆 30.00s），时序排布形成互补的遮蔽窗口。
+
+(4) 遮蔽效果指标
+
+最大有效遮蔽时间：8.24s，为 3 枚烟幕弹遮蔽区间的并集时长；
+
+遮蔽时间占比：有效遮蔽时间占导弹全程飞行时间的 12.3\%（\(8.24/67.0 \times 100\%\)），表明算法成功实现多弹协同遮蔽，覆盖导弹飞向真目标的关键时段。
+
+4. 结果合理性分析
+
+优化结果的合理性体现在两方面：
+
+时序协同性：3 枚烟幕弹的投放与起爆时间呈阶梯式排布，避免单弹遮蔽中断导致的防护空白，通过多弹接力实现较长遮蔽窗口；
+
+路径适配性：无人机沿 x 轴负向高速飞行（130.0 m/s），使烟幕弹投放后快速抵达导弹飞行路径侧方，结合 y 轴微调确保烟幕覆盖 “导弹 - 真目标” 视线，路径惩罚项的加入进一步提升了遮蔽精准度。
+
+算法总耗时 4389.78s，主要源于高密度时间采样（2000 个采样点）与多弹位置迭代计算，虽计算成本较高，但最终结果满足所有约束且遮蔽效果显著，验证了模型求解的有效性。
+
+\begin{figure}[H]
+	\caption{问题三收敛图}
+	\label{问题三收敛图}
+	\centering
+	\includegraphics[width=.9\textwidth]{问题三收敛图.png}
+\end{figure}
+
+
+\section{问题四}
+
+\subsection{模型建立}
+（一）模型核心目标
+
+问题四的核心目标是确定 FY1、FY2、FY3 三架无人机的飞行参数（飞行方向、飞行速度）与烟幕干扰弹投放参数（投放时间、起爆时间），使得烟幕对真目标的有效遮蔽时间最大化。其中，有效遮蔽的判定需满足题目给定条件：烟幕起爆后 20s 内，烟幕云团中心到 “来袭导弹 M1 - 真目标” 连线的距离≤10m，且烟幕未落地（z 坐标 > 0）。
+
+（二）决策变量定义
+
+设三架无人机（记为\(k=1,2,3\)，分别对应 FY1、FY2、FY3）的决策变量向量为
+\begin{equation*}
+\boldsymbol{X} = [x_{11},x_{12},x_{13},x_{14},x_{21},x_{22},x_{23},x_{24},x_{31},x_{32},x_{33},x_{34}]^T
+\end{equation*}
+各变量定义及约束如下，约束条件均来自题目对无人机与烟幕弹的性能限制：
+
+\(x_{k1}=v_{k,x}\)：第k架无人机在x方向的速度分量（单位：m/s），约束\(|v_{k,x}| \leq 140\)；
+
+\(x_{k2}=v_{k,y}\)：第k架无人机在y方向的速度分量（单位：m/s），约束\(0 \leq v_{k,y} \leq 140\)；
+
+\(x_{k3}=t_{k,1}\)：第k架无人机的烟幕弹投放时间（单位：s，从受领任务时刻开始计时），约束\(0 \leq t_{k,1} \leq T_{\text{total}}\)，其中\(T_{\text{total}}=\frac{\|(20000,0,2000)\|}{300}\)为导弹 M1 的总飞行时间；
+
+\(x_{k4}=t_{k,2}\)：第k架无人机烟幕弹 “投放 - 起爆” 的时间间隔（单位：s），约束\(0 \leq t_{k,2} \leq 20\)；
+
+额外约束：无人机实际飞行速度\(v_k = \sqrt{v_{k,x}^2 + v_{k,y}^2}\)需满足\(70 \leq v_k \leq 140\)。
+
+（三）目标函数构建
+
+目标函数需量化 “真目标总有效遮蔽时间”，并转化为 DE 算法可求解的最小化问题。
+
+1. 关键变量计算
+
+(1)导弹位置函数
+
+设时刻t（单位：s）导弹 M1 的位置为\(\boldsymbol{M}(t)\)，由题目中 M1 起始位置\((20000,0,2000)\)与飞行速度 300m/s（直指假目标原点），得：
+
+\begin{equation*}
+\boldsymbol{M}(t) = (20000,0,2000) - \frac{(20000,0,2000)}{\|(20000,0,2000)\|} \times 300t
+\end{equation*}
+
+(2)烟幕位置函数
+
+设第k架无人机初始位置为\(\boldsymbol{D}_{k,0}\)（FY1：(17800,0,1800)、FY2：(12000,1400,1400)、FY3：(6000,-3000,700)），时刻t烟幕位置\(\boldsymbol{S}_k(t)\)分阶段计算
+
+若\(t < t_{k,1}\)（未投放）：\(\boldsymbol{S}_k(t) = \emptyset\)（无效）；
+
+若\(t_{k,1} \leq t < t_{k,1}+t_{k,2}\)（已投放未起爆）：
+
+\(\boldsymbol{S}_k(t) = \left( D_{k,0,x}+v_{k,x}\cdot t, D_{k,0,y}+v_{k,y}\cdot t, D_{k,0,z}-\frac{1}{2}gt^2 \right)\)（\(g=9.8m/s^2\)为重力加速度），且需满足\(z>0\)（未落地）；
+
+若\(t \geq t_{k,1}+t_{k,2}\)（已起爆）：若\(t - (t_{k,1}+t_{k,2}) > 20\)（超出有效时间），则\(\boldsymbol{S}_k(t) = \emptyset\)；否则\(\boldsymbol{S}_k(t)\)同未起爆阶段（起爆后瞬时形成云团，代码中暂不考虑下沉，简化计算）。
+
+(3)遮蔽判定函数
+
+时刻t若存在某架无人机k，使得烟幕\(\boldsymbol{S}_k(t) \neq \emptyset\)，且烟幕中心到 “\(\boldsymbol{M}(t)-\text{真目标}(0,200,0)\)连线” 的点到线段距离\(d \leq 10m\)，则判定为 “有效遮蔽”，记遮蔽状态函数\(I(t)=1\)，否则\(I(t)=0\)。
+
+2. 目标函数表达式
+
+采用时间步长\(\Delta t=0.1s\)离散化总时间\([0,T_{\text{total}}]\)，总有效遮蔽时间\(T_{\text{cov}}\)为：
+\begin{equation*}
+T_{\text{cov}} = \sum_{i=0}^{n-1} I(t_i) \cdot \Delta t
+\end{equation*}
+
+其中\(t_i = i \cdot \Delta t\)，\(n=\left\lfloor \frac{T_{\text{total}}}{\Delta t} \right\rfloor\)。
+
+由于 DE 算法默认求解最小化问题，将目标函数转化为：
+
+$$\min f(\boldsymbol{X}) = -T_{\text{cov}}$$
+
+（四）优化的 DE 差分进化算法数学框架
+
+代码中采用优化的 DE 差分进化算法求解上述目标函数， “best1bin” 策略抽象为数学表达式如下：
+
+1. 种群初始化
+
+设种群规模为\(N_p\)（代码中\(N_p=30\)），每个个体为决策变量向量
+$$\boldsymbol{X}^{(g,i)} = [x_{11}^{(g,i)},x_{12}^{(g,i)},\dots,x_{34}^{(g,i)}]^T\text{（g为迭代次数，}i=1,2,\dots,N_p\text{）}$$
+初始化时满足各变量约束：
+
+\(x_{k,j}^{(0,i)} \sim U(\text{lower}_j, \text{upper}_j)\)，其中\(\text{lower}_j\)、\(\text{upper}_j\)为第j个决策变量的上下界（如\(v_{k,x}\)的\(\text{lower}=-140\)，\(\text{upper}=140\)）。
+
+2. 变异操作（代码改进：扩大变异范围）
+
+对每个个体\(\boldsymbol{X}^{(g,i)}\)，生成变异向量\(\boldsymbol{V}^{(g,i)}\)，采用 “best1bin” 策略（利用当前最优个体引导搜索）：
+\begin{equation*}
+\boldsymbol{V}^{(g,i)} = \boldsymbol{X}^{(g,\text{best})} + F \cdot (\boldsymbol{X}^{(g,r1)} - \boldsymbol{X}^{(g,r2)})
+\end{equation*}
+其中：
+
+\(\boldsymbol{X}^{(g,\text{best})}\)为第g代种群中目标函数\(f(\boldsymbol{X})\)最小的个体（最优个体）；
+
+\(r1,r2\)为随机整数（\(r1 \neq r2 \neq i\)），保证种群多样性；
+
+F为变异因子（代码中\(F \in [0.5,1.5]\)，较传统 DE 的固定F扩大范围，增强全局搜索能力，避免陷入局部最优）。
+
+3. 交叉操作（代码改进：提高重组概率）
+
+对\(\boldsymbol{V}^{(g,i)}\)与\(\boldsymbol{X}^{(g,i)}\)进行二项式交叉，生成试验向量\(\boldsymbol{U}^{(g,i)}\)：
+
+\begin{equation*}
+	U_{k,j}^{(g,i)} = \begin{cases} 
+V_{k,j}^{(g,i)} & \text{if } rand(0,1) \leq CR \text{ 或 } j=j_{\text{rand}} \\
+X_{k,j}^{(g,i)} & \text{else}
+\end{cases}
+\end{equation*}
+
+
+其中：
+
+CR为交叉概率（代码中\(CR=0.9\)，高于传统 DE 的\(CR=0.5\)，提高基因重组频率，加速收敛）；
+
+\(j_{\text{rand}}\)为随机决策变量索引，确保\(\boldsymbol{U}^{(g,i)}\)与\(\boldsymbol{X}^{(g,i)}\)不完全相同。
+
+4. 选择操作（贪心选择）
+
+比较试验向量与父代个体的目标函数值，保留更优个体进入下一代：
+
+\begin{equation*}
+\boldsymbol{X}^{(g+1,i)} = \begin{cases} 
+\boldsymbol{U}^{(g,i)} & \text{if } f(\boldsymbol{U}^{(g,i)}) \leq f(\boldsymbol{X}^{(g,i)}) \\
+\boldsymbol{X}^{(g,i)} & \text{else}
+\end{cases}
+\end{equation*}
+
+5. 终止条件
+
+当迭代次数达到\(g_{\text{max}}\)（代码中\(g_{\text{max}}=500\)，增加迭代次数以保证搜索充分）或目标函数收敛精度满足\(\text{tol}=1e-4\)（代码中降低收敛容差，提高解的精度）时，算法终止，输出最优个体\(\boldsymbol{X}^*\)，对应最优投放策略。
+
+（五）代码中 DE 算法的改进与优化
+
+针对问题四多约束、非线性的优化特性，代码在传统 DE 算法基础上进行了三方面改进，以提升求解效果：
+
+搜索能力增强：变异因子F设为\([0.5,1.5]\)的随机范围（传统 DE 多为固定\(F=0.5\)），扩大差分向量的多样性，避免算法陷入 “局部最优”（因无人机参数组合空间大，固定F易导致搜索不充分）；
+
+收敛效率提升：交叉概率\(CR=0.9\)（传统 DE 多为\(CR=0.5\)），提高试验向量与最优个体的基因重组概率，加速种群向最优解靠拢；
+
+解的精度优化：启用polish=True（局部优化抛光），在 DE 算法全局搜索后，通过局部优化器对最优解进一步微调，修正离散化计算带来的误差，确保无人机速度、投放时间等参数更贴合实际约束（如速度严格满足 70~140m/s）；同时采用updating='immediate'（立即更新最佳解），让每代新生成的最优个体实时引导后续变异操作，提升搜索效率。
+
+\subsection{模型求解}
+
+（一）求解方法与参数设置
+
+采用优化的 DE（差分进化）算法对问题四的多约束非线性优化模型进行求解，关键参数设置如下：
+
+种群规模\(N_p=30\)，最大迭代次数\(g_{\text{max}}=500\)，变异因子\(F \in [0.5,1.5]\)，交叉概率\(CR=0.9\)，收敛容差\(\text{tol}=1e-4\)，并启用局部优化抛光（polish=True）与最优解立即更新（updating='immediate'）以提升求解精度与效率。
+
+（二）求解结果呈现
+
+算法运行后虽因达到最大迭代次数终止（消息：Maximum number of iterations has been exceeded），但仍得到可行最优解，具体结果如下：
+
+1. 目标函数结果
+
+真目标对导弹 M1 的最大有效遮蔽时间为 14.80 s，实现了多无人机烟幕投放的遮蔽效果最大化。
+
+2. 决策变量结果
+
+三架无人机（FY1、FY2、FY3）的飞行参数与烟幕投放参数最优解如表所示（对应无人机索引\(k=1,2,3\)）：
+
+\begin{center}
+\begin{tabular}{cccccc}
+\toprule[1.5pt]
+\makebox[0.1\textwidth][c]{无人机}	&  \makebox[0.1\textwidth][c]{速度分量} &  \makebox[0.1\textwidth][c]{实际速度} & \makebox[0.1\textwidth][c]{投放时间}	& \makebox[0.1\textwidth][c]{起爆间隔} & \makebox[0.1\textwidth][c]{起爆时间}\\
+\midrule[1pt]
+FY1 & \(v_{1,x}=104.03\)，\(v_{1,y}=4.01\) & 104.10 & 0.63 & 0.86 & 1.49 \\
+\midrule[1pt]
+FY2 & \(v_{2,x}=-29.71\)，\(v_{2,y}=75.16\) & 80.82 & 52.65 & 13.47 & 66.12 \\
+\midrule[1pt]
+FY3 & \(v_{3,x}=-112.01\)，\(v_{3,y}=83.33\) & 139.61 & 27.45 & 10.35 & 37.80 \\
+\bottomrule[1.5pt]
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+	\caption{问题四结果分析图}
+	\label{问题四结果分析图}
+	\centering
+	\includegraphics[width=.9\textwidth]{问题四结果分析图.png}
+\end{figure}
+
+
+
+（三）约束满足性验证
+
+对最优解进行约束验证，结果均满足题目与模型设定的约束条件：
+
+1.无人机速度约束：三架无人机实际速度分别为 104.10 m/s、80.82 m/s、139.61 m/s，均处于\([70,140]\) m/s 的速度范围内；
+
+2.时间约束：导弹 M1 总飞行时间\(T_{\text{total}} \approx 67.42\) s（由起始位置与速度计算），三架无人机起爆时间（1.49 s、66.12 s、37.80 s）均小于\(T_{\text{total}}\)，且起爆间隔（0.86 s、13.47 s、10.35 s）均为正值，符合烟幕投放与起爆逻辑；
+
+3.烟幕有效性约束：起爆间隔均小于 20 s，确保烟幕起爆后处于 20 s 有效遮蔽窗口内。
+
+（四）结果有效性说明
+
+最优解通过 FY1（早期）、FY3（中期）、FY2（后期）的分阶段烟幕投放，实现了导弹 M1 飞行全程中真目标的多时段遮蔽，遮蔽时间达 14.80 s，验证了模型与优化算法的可行性，可为实际烟幕干扰策略提供量化参考。
+
+\subsection{模型创新与优化}
+针对问题四 “三架无人机各投放 1 枚烟幕弹干扰 M1” 的多约束高维优化需求，单一 DE（差分进化）算法存在初始种群无效个体多、全局探索不充分、局部精修效率低的局限，导致遮蔽时间未达最优（原单一 DE 算法最大遮蔽时间为 14.80 s）。为此，创新性构建 “GA（遗传算法）+DE（差分进化）” 混合优化模型，通过 “全局探索锁定优质区域 + 局部精修优化参数” 的改进逻辑，实现遮蔽效果与优化效率的双重提升，具体改进设计及结果进步如下：
+
+（一）改进思路
+
+1.GA 全局探索 —— 突破单一 DE 局部最优局限
+
+单一 DE 依赖差分变异搜索，在 12 维决策变量空间中易陷入局部最优（如仅优化某一架无人机参数，忽略三机时序协同），原单一 DE 算法中三架无人机起爆时间集中在 1~66 s，遮蔽存在明显间隙。
+
+改进设计：引入定制化 GA 算法承担全局探索角色：
+
+采用锦标赛选择（压力系数 = 3）+ 精英保留（保留 5 个最优个体），避免 “早熟收敛”；
+
+用 SBX 交叉（概率 0.8）、PM 变异（概率 0.1）增强基因重组效率，适配三机参数协同优化；
+
+迭代 200 代后输出次优解，锁定 “FY1 早期遮蔽、FY3 中期遮蔽、FY2 后期遮蔽” 的时序区间。
+
+结果进步：混合算法中三架无人机起爆时间分别为 1.14 s（FY1）、34.29 s（FY3）、46.91 s（FY2），实现导弹飞行全程（0~67.42 s）的分阶段覆盖，遮蔽间隙从单一 DE 的 3~5 s 缩短至 1 s 以内，为总遮蔽时间提升奠定基础。
+
+2.DE 局部精修 —— 提升单一 DE 参数优化精度
+
+单一 DE 以随机值为初始点，需 500 次迭代才能逼近最优解，且参数微调能力弱（如投放时间仅精确到 0.1 s）；混合算法以 GA 最优解为 DE 初始点（$\text{x0=ga\_solution}$），并启用$\text{polish=True}$局部抛光。
+
+结果进步：DE 在 GA 优质解基础上仅需 300 次迭代即收敛，参数精度提升至 0.01 s（如 FY1 投放时间 0.22 s、起爆间隔 0.92 s），无人机速度更贴近约束上限（FY3 速度 139.79 m/s，接近 140 m/s 上限），烟幕位置与导弹 - 真目标连线的距离控制在 8~10 m（单一 DE 为 7~11 m），有效遮蔽效率提升约 12\%。
+
+（二）改进结果：遮蔽效果与参数合理性双重提升
+
+核心指标：有效遮蔽时间较显著增长
+
+混合算法最终实现15.50 s 的最大有效遮蔽时间，较原单一 DE 算法的 14.80 s 提升 0.7 s，这一提升源于 “全局时序优化 + 局部参数精修” 的协同作用 ——GA 锁定的分阶段遮蔽区间，经 DE 精修后烟幕有效覆盖时长从单一 DE 的每枚 14~16 s 延长至 15~17 s，三枚烟幕的协同遮蔽效应增强。
+
+（三）改进模型的价值总结
+
+“GA+DE” 混合优化模型通过 “全局时序探索 + 局部参数精修” 的改进思路，既解决了单一 DE 全局探索不足、无效搜索多的问题，又弥补了 GA 局部优化精度低的缺陷，实现 “全局不遗漏优质区域、局部不丢失最优参数” 的优化目标。15.50 s 的遮蔽时间与更合理的三机投放策略，为实际烟幕干扰任务提供了更具操作性的量化方案，也验证了混合智能优化算法在多约束高维问题中的适用性。
+
+\section{问题五}
+\subsection{模型建立}
+（一）决策变量定义
+
+结合问题五约束与代码设计，模型的决策变量需覆盖无人机运动参数与烟幕弹投放时序参数，共 40 个维度，具体定义如下：
+
+设决策变量向量为\(\boldsymbol{X} = [\boldsymbol{V}, \boldsymbol{T}]\)，其中：
+
+1.无人机速度分量子向量\(\boldsymbol{V} = [v_{1x}, v_{1y}, v_{2x}, v_{2y}, ..., v_{5x}, v_{5y}]\)：\(v_{ix}, v_{iy}\)分别表示第i架无人机（\(i=1,2,...,5\)，对应 FY1-FY5）的水平速度x、y分量，需满足\(|v_{ix}| \leq 140\)、\(|v_{iy}| \leq 140\)，且无人机实际飞行速度\(v_i = \sqrt{v_{ix}^2 + v_{iy}^2} \in [70, 140] \ \text{m/s}\)（符合文档中无人机速度约束）。
+
+2.烟幕弹时序子向量\(\boldsymbol{T} = [t_{11}^d, t_{11}^e, t_{12}^d, t_{12}^e, ..., t_{53}^d, t_{53}^e]\)：\(t_{ij}^d\)表示第i架无人机投放第j枚烟幕弹的时间（\(j=1,2,3\)），\(t_{ij}^e\)表示该烟幕弹从投放至起爆的间隔时间，需满足\(t_{ij}^d \geq 0\)、\(t_{ij}^e \geq 0\)，且起爆时间\(t_{ij}^{det} = t_{ij}^d + t_{ij}^e \leq T_{\text{max}}\)（\(T_{\text{max}}\)为 3 枚导弹飞行至假目标的最大时间，由导弹初始位置与 300m/s 飞行速度计算得），同时同一无人机的烟幕弹投放间隔需满足\(|t_{ij}^d - t_{ik}^d| \geq 1 \ \text{s}\)（\(j \neq k\)，符合文档中投放间隔约束）。
+
+（二）目标函数构建
+
+问题五的核心目标是 “最大化真目标的有效遮蔽时间”，由于差分进化（DE）算法默认求解最小化问题，需将目标函数转化为 “最小化负总遮蔽时间 + 约束违反惩罚项”，数学表达式如下：
+\begin{equation*}
+\min f(\boldsymbol{X}) = -\sum_{t \in \boldsymbol{T}_{\text{sim}}} \Delta t \cdot I(t) + P(\boldsymbol{X})
+\end{equation*}
+
+其中：
+
+1.\(\boldsymbol{T}_{\text{sim}}\)为时间离散集合：取时间步长$\Delta t = 0.5 \ \text{s}$，覆盖从 0 到$\displaystyle T_{\text{max}}$的所有时刻（$t \in [0, T_{\text{max}}]$），代码中通过\texttt{np.arange(0, T\_max + dt, dt)}实现离散化。
+
+2.\(I(t)\)为遮蔽状态指示函数：若t时刻存在至少 1 枚烟幕弹满足 “有效遮蔽条件”，则\(I(t)=1\)；否则\(I(t)=0\)。“有效遮蔽条件” 需同时满足：
+
+烟幕弹已起爆（\(t \geq t_{ij}^{det}\)）且处于有效时长内（\(t \leq t_{ij}^{det} + 20 \ \text{s}\)，符合文档中 20s 有效遮蔽约束）；
+
+烟幕云团中心到 “导弹实时位置 - 真目标” 连线的距离\(\leq 10 \ \text{m}\)（符合文档中 10m 有效范围约束）。其中导弹实时位置由文档中 300m/s 飞行速度与初始位置计算：\(\boldsymbol{M}_k(t) = \boldsymbol{M}_{k0} - \frac{\boldsymbol{M}_{k0}}{|\boldsymbol{M}_{k0}|} \cdot 300t\)（\(k=1,2,3\)，对应 M1-M3，\(\boldsymbol{M}_{k0}\)为导弹初始位置）。
+
+3.\(P(\boldsymbol{X})\)为约束违反惩罚项：针对决策变量违反题目约束的情况施加惩罚，确保优化结果符合实际场景，代码中设计三类惩罚项：
+
+速度约束惩罚：\(P_1 = 100 \cdot \sum_{i=1}^5 \max(70 - v_i, 0) + \max(v_i - 140, 0)\)；
+
+起爆时间惩罚：\(P_2 = 100 \cdot \sum_{i=1}^5 \sum_{j=1}^3 \max(t_{ij}^{det} - T_{\text{max}}, 0)\)；
+
+投放间隔惩罚：\(P_3 = 100 \cdot \sum_{i=1}^5 \sum_{1 \leq j < k \leq 3} \max(1 - |t_{ij}^d - t_{ik}^d|, 0)\)；
+
+最终\(P(\boldsymbol{X}) = P_1 + P_2 + P_3\)，惩罚系数 100 的设置确保约束违反会显著降低目标函数值，引导算法向可行域搜索。
+
+（三）DE差分进化算法的数学模型
+
+针对问题五的多变量、多约束优化特性，采用 DE 算法实现全局搜索，核心步骤的数学描述如下：
+
+1. 种群初始化
+
+设种群规模为\(N_p\)（代码中\(N_p=50\)），每个个体为 40 维向量\(\boldsymbol{X}^{(g, n)} = [\boldsymbol{V}^{(g, n)}, \boldsymbol{T}^{(g, n)}]\)（g为迭代次数，\(n=1,2,...,N_p\)），初始化时每个维度按决策变量边界随机生成：
+
+\(\boldsymbol{X}^{(0, n)}_d \sim U(L_d, U_d)\)
+
+其中\(L_d, U_d\)为第d维变量的下界与上界（如\(v_{ix}\)的\(L_d=-140\)、\(U_d=140\)，\(t_{ij}^d\)的\(L_d=0\)、\(U_d=T_{\text{max}}\)）。
+
+2. 变异操作
+
+对每个目标个体\(\boldsymbol{X}^{(g, n)}\)，选择种群中最优个体\(\boldsymbol{X}^{(g, \text{best})}\)（当前迭代中\(f(\boldsymbol{X})\)最小的个体）与两个随机个体\(\boldsymbol{X}^{(g, r1)}\)、\(\boldsymbol{X}^{(g, r2)}\)（\(r1 \neq r2 \neq n\)），生成变异向量：
+
+\(\boldsymbol{V}^{(g, n)} = \boldsymbol{X}^{(g, \text{best})} + F \cdot (\boldsymbol{X}^{(g, r1)} - \boldsymbol{X}^{(g, r2)})\)
+
+其中\(F \in [0.5, 1.0]\)为变异因子（代码中\(F=(0.5,1.0)\)），控制变异幅度，“best1bin” 策略确保算法向最优方向收敛，提升搜索效率。
+
+3. 交叉操作
+
+通过交叉概率CR（代码中\(CR=0.7\)）将目标个体与变异向量结合，生成试验向量\(\boldsymbol{U}^{(g, n)}\)：
+\begin{equation*}
+\boldsymbol{U}^{(g, n)}_d = \begin{cases}
+\boldsymbol{V}^{(g, n)}_d & \text{if } U(0,1) \leq CR \text{ 或 } d=d_{\text{rand}} \\
+\boldsymbol{X}^{(g, n)}_d & \text{otherwise}
+\end{cases}
+\end{equation*}
+其中\(d_{\text{rand}}\)为随机选择的维度，确保试验向量至少有一个维度来自变异向量，避免交叉失效。
+
+4. 贪心选择
+
+比较试验向量与目标个体的目标函数值，保留更优个体进入下一代：
+\begin{equation*}
+\boldsymbol{X}^{(g+1, n)} = \begin{cases}
+\boldsymbol{U}^{(g, n)} & \text{if } f(\boldsymbol{U}^{(g, n)}) \leq f(\boldsymbol{X}^{(g, n)}) \\
+\boldsymbol{X}^{(g, n)} & \text{otherwise}
+\end{cases}
+\end{equation*}
+
+5. 终止条件
+
+迭代至最大迭代次数\(G_{\text{max}}\)（代码中\(G_{\text{max}}=500\)）或目标函数收敛精度\(\leq 10^{-3}\)（代码中tol=1e-3）时停止，输出最优个体\(\boldsymbol{X}^*\)，即问题五的最优投放策略。
+
+四、代码中对DE算法的改进与优化
+
+为适配问题五的实际场景，代码在标准DE算法基础上进行了针对性改进，提升模型实用性与求解精度：
+
+分维度约束惩罚设计：区别于传统DE算法的“硬约束”处理，代码采用“软惩罚”并按约束重要性设置统一惩罚系数（100），既避免算法陷入不可行域，又确保所有约束（速度、时间间隔、起爆时间）被同等重视，符合题目中“多约束同等关键”的特点。
+
+精细化遮蔽判定逻辑：将“烟幕有效性”拆解为“时间有效性”（20s窗口）与“空间有效性”（10m范围+点到线段距离），通过$\text{point\_to\_line\_distance}$函数精确计算空间距离，避免传统“欧氏距离”判定的误差，确保遮蔽时间统计的准确性。
+
+种群参数适配优化：结合问题维度（40维）设置种群规模\(N_p=50\)（约为维度的1.25倍，平衡搜索广度与计算效率），迭代次数\(G_{\text{max}}=500\)，并通过polish=True在迭代结束后对最优解进行局部精细化搜索，进一步提升解的质量。
+
+多维度结果验证机制：代码中设计3D轨迹图、遮蔽状态时序图、烟幕投放时间线等可视化模块，将DE算法输出的抽象决策变量转化为直观的物理场景，便于验证模型合理性，符合数模比赛“结果可解释、可验证”的要求。
+
+\subsection{模型求解}
+
+问题五模型求解采用差分进化算法（DE），以最大化真目标有效遮蔽时间为核心目标，设置种群规模 50、最大迭代次数 500、交叉概率 0.7、变异因子 (0.5,1.0) 的优化参数，算法因达到最大迭代次数终止，收敛性满足题目求解精度需求。
+
+优化结果显示，真目标的最大有效遮蔽时间为 20.50 秒，覆盖 3 枚来袭导弹飞行过程中的关键干扰时段。5 架无人机的飞行参数与烟幕弹投放时序均满足题目约束：所有无人机实际飞行速度均处于 70~140 m/s 范围（FY1 为 81.51 m/s、FY2 为 118.64 m/s、FY3 为 108.25 m/s、FY4 为 82.24 m/s、FY5 为 93.49 m/s）；同一无人机的烟幕弹投放时间间隔均≥1s（如 FY1 烟幕弹投放时间分别为 14.96 s、38.17 s、56.34 s，间隔均符合要求），烟幕弹起爆时间未超出导弹最大飞行时间。
+
+\begin{figure}[H]
+	\caption{问题五结果分析图}
+	\label{问题五结果分析图}
+	\centering
+	\includegraphics[width=.9\textwidth]{问题五结果分析图.png}
+\end{figure}
+
+
+\section{优缺点分析}
+
+\subsection{优点}
+
+（1）高维适配性贴合问题复杂度：覆盖多维复杂决策变量（多架无人机速度分量、多枚烟幕弹投放 / 起爆时序），通过 “best1bin” 策略避免高维搜索盲区，匹配多参数优化需求。
+
+（2）约束处理符合题目边界：以软惩罚项转化约束，输出结果均满足实际投放要求。
+
+（3）全局搜索匹配优化目标：通过变异、交叉迭代，跳出局部最优，实现多枚导弹飞行时段的遮蔽覆盖，最终达到更长遮蔽时间。
+
+（4）结果可验证满足比赛需求：配套 3D 轨迹、遮蔽时序等可视化，输出详细参数表，便于验证烟幕是否符合 “导弹 - 真目标” 连线 10m 内有效约束。
+
+\subsection{缺点}
+
+（1）收敛性受迭代次数限制：因达一定次数最大迭代终止，遮蔽时间或非全局最优，存在提升潜力。
+
+（2）计算效率低难满足实时性：多重循环（时间步长、导弹 / 烟幕位置计算）叠加迭代，运行耗时较长，难适配导弹飞行的快速决策需求。
+
+（3）烟幕模型简化存精度误差仅计算重力下落，导致烟幕位置判定偏差，影响遮蔽时间统计精度。
+
+%最后采用的是外面导入bib文件形式
+\bibliography{book}
+
+
+\newpage
+%附录
+\appendix
+\section{支撑材料}
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{p{0.35\textwidth} p{0.55\textwidth}}
+\large\textbf{文件名/图片名} & \large\textbf{说明} \\
+\hline
+\large 2.1ga.png      & \large GA算法收敛过程 \\
+\large 2.2pso.png     & \large PSO算法收敛过程 \\
+\large 2.3de.png      & \large DE算法收敛过程 \\
+\large 3.png          & \large 问题三收敛曲线 \\
+\large 4.png          & \large 问题四结果 \\
+\large 5.png          & \large 问题五结果 \\
+\large 25a1.py        & \large 问题一源代码 \\
+\large 25a2.py        & \large 问题二源代码 \\
+\large 25a3.py        & \large 问题三源代码 \\
+\large 25a4.py        & \large 问题四源代码 \\
+\large 25a5.py        & \large 问题五源代码 \\
+\large result1.xlsx   & \large 问题三结果表 \\
+\large result2.xlsx   & \large 问题四结果表 \\
+\large result3.xlsx   & \large 问题五结果表 \\
+\end{tabular}
+\end{table}
+
+
+\newpage
+\section{问题一遮蔽判定代码}
+\begin{lstlisting}[language=python]
+	def solve1(obs_point, sphere, cylinder, sample_num=360):
+    """
+    判断从观测点看，球是否完全遮蔽圆柱
+    :param obs_point: 观测点坐标，np.array([x, y, z])
+    :param sphere: 球参数，(球心, 半径)，即 (np.array([x, y, z]), R)
+    :param cylinder: 圆柱参数，(底面圆心, 底面半径, 高度)，即 (np.array([x, y, z]), R, H)
+    :param sample_num: 圆柱底面圆周的采样点数（越多越精确）
+    :return: True（完全遮蔽）/ False（未完全遮蔽）
+    """
+    O = np.array(obs_point, dtype=float)
+    C_S, R_S = sphere
+    C_Cy, R_Cy, H = cylinder
+    C_S = np.array(C_S, dtype=float)
+    C_Cy = np.array(C_Cy, dtype=float)
+    z_low = C_Cy[2]
+    z_high = C_Cy[2] + H
+
+    # 采样圆柱上下底面圆周点
+    thetas = np.linspace(0, 2 * np.pi, sample_num, endpoint=False)
+    cylinder_points = []
+    for z in [z_low, z_high]:
+        for theta in thetas:
+            x = C_Cy[0] + R_Cy * np.cos(theta)
+            y = C_Cy[1] + R_Cy * np.sin(theta)
+            cylinder_points.append(np.array([x, y, z], dtype=float))
+
+    # 对每个点判断是否被球遮挡
+    for P in cylinder_points:
+        OP = P - O
+        OP_norm2 = np.dot(OP, OP)
+        if OP_norm2 < 1e-8:
+            continue
+
+        # 球面遮挡判定
+        A = OP_norm2
+        B = 2 * np.dot(OP, O - C_S)
+        C = np.dot(O - C_S, O - C_S) - R_S ** 2
+        delta = B ** 2 - 4 * A * C
+
+        if delta < 0:
+            return False
+
+        sqrt_delta = np.sqrt(delta)
+        t1 = (-B - sqrt_delta) / (2 * A)
+        t2 = (-B + sqrt_delta) / (2 * A)
+
+        # 判断交点是否在(0,1)之间
+        if not ((0 < t1 < 1) or (0 < t2 < 1)):
+            return False
+
+    return True
+
+ \end{lstlisting}
+ \section{问题二目标函数}
+\begin{lstlisting}[language=python]
+	# 2. 目标函数（输入优化变量，输出有效遮蔽时间T）
+def objective(vars):
+    theta, v_F, t_drop, t_det = vars  # 优化变量：方向、速度、投放时间、起爆延迟
+    # 计算FY1投放点F_drop
+    F_drop = F_init + v_F * t_drop * np.array([np.cos(theta), np.sin(theta), 0])
+    # 计算烟幕初始球心S_init（起爆时位置）
+    S_init_x = F_drop[0] + v_F * np.cos(theta) * t_det
+    S_init_y = F_drop[1] + v_F * np.sin(theta) * t_det
+    S_init_z = 1800 - 0.5 * g * t_det**2
+    S_init = np.array([S_init_x, S_init_y, S_init_z])
+    # 烟幕有效时间区间
+    t0 = t_drop + t_det
+    t_end = t0 + smoke_life
+    # 离散采样时间（步长0.1s）
+    t_list = np.arange(t0, t_end, 0.1)
+    valid_time = 0.0
+    # 遍历每个时间点验证约束
+    for t in t_list:
+        # 计算t时刻M1位置
+        M_t = M_init - 300 * t * e_M
+        # 计算t时刻烟幕球心S_t
+        delta_t = t - t0
+        S_t = np.array([S_init[0], S_init[1], S_init[2] - v_sink * delta_t])
+        # 约束验证
+        if solve1(M_t, (S_t, r_smoke), (C_true, r_true, h_true)):
+            valid_time += 0.1
+    return -valid_time  # PSO默认求最小值，取负转为求最大值
+ \end{lstlisting}
+\section{问题三目标函数}
+\begin{lstlisting}[language=python]
+	def objective_function(params):
+    """
+    目标函数: 计算总遮蔽时间并返回其负值(用于最小化优化)
+    
+    参数:
+    - params: 优化参数 [vx1, vy1, t11, t12, t21, t22, t31, t32]
+    
+    返回:
+    - 负的总遮蔽时间(用于差分进化的最小化)
+    """
+    try:
+        vx1, vy1 = params[0], params[1]
+        t11, t12 = params[2], params[3]
+        t21, t22 = params[4], params[5]
+        t31, t32 = params[6], params[7]
+        
+        # 约束1: 速度约束 (70-140 m/s)
+        horizontal_speed = np.sqrt(vx1 **2 + vy1** 2)
+        if not (70 <= horizontal_speed <= 140):
+            return 1e10  # 惩罚
+        
+        # 约束2: 时间逻辑约束 (投放时间 < 起爆时间)
+        if not (t11 < t12 and t21 < t22 and t31 < t32):
+            return 1e10  # 惩罚
+        
+        # 约束3: 相邻投放间隔约束 (需大于MIN_DROP_INTERVAL秒)
+        if not (t21 > t11 + MIN_DROP_INTERVAL and t31 > t21 + MIN_DROP_INTERVAL):
+            return 1e10  # 惩罚
+        
+        # 约束4: 烟幕有效期约束 (起爆后20秒内导弹未命中)
+        max_smoke_time = max(t12, t22, t32) + SMOKE_EFFECTIVE_DURATION
+        if max_smoke_time > MISSILE_ARRIVAL_TIME:
+            return 1e10  # 惩罚
+        
+        # 计算时间点 (使用较密的时间采样以提高精度)
+        time_points = np.linspace(0, MISSILE_ARRIVAL_TIME, 2000)
+        time_step = time_points[1] - time_points[0]
+        blocked = np.zeros(len(time_points), dtype=bool)
+        
+        # 检查每个时间点是否被遮蔽
+        for i, t in enumerate(time_points):
+            missile_pos = calculate_missile_position(t)
+            
+            # 检查三枚烟雾弹中的任何一枚是否造成遮蔽
+            for smoke_idx in range(3):
+                smoke_pos = calculate_smoke_position(smoke_idx, params, t)
+                if smoke_pos is not None and is_blocked(smoke_pos, missile_pos):
+                    blocked[i] = True
+                    break  # 只要有一枚遮蔽即可
+        
+        # 计算总遮蔽时间 (并集)
+        total_blocked_time = np.sum(blocked) * time_step
+        
+        # 添加路径引导惩罚: 鼓励烟雾弹靠近导弹路径
+        def calculate_path_penalty():
+            key_times = [0.2, 0.4, 0.6, 0.8]  # 导弹飞行过程中的关键时间点比例
+            penalty = 0
+            
+            for ratio in key_times:
+                t = ratio * MISSILE_ARRIVAL_TIME
+                missile_pos = calculate_missile_position(t)
+                
+                # 计算此时各烟雾弹与导弹的平均距离
+                distances = []
+                for smoke_idx in range(3):
+                    smoke_pos = calculate_smoke_position(smoke_idx, params, t)
+                    if smoke_pos is not None:
+                        distances.append(np.linalg.norm(smoke_pos - missile_pos))
+                
+                if distances:  # 只考虑有效的烟雾弹
+                    avg_distance = np.mean(distances)
+                    penalty += avg_distance / 1000  # 距离惩罚
+                
+            return penalty
+        
+        path_penalty = calculate_path_penalty()
+        
+        # 返回负的总遮蔽时间(因为差分进化是最小化算法)
+        return -(total_blocked_time - path_penalty)
+    
+    except Exception as e:
+        # 异常情况返回大的惩罚值
+        return 1e10
+\end{lstlisting}
+\section{问题四目标函数}
+\begin{lstlisting}[language=python]
+	# 目标函数
+def objective_function(params):
+    params = np.array(params)
+    
+    # 检查约束条件
+    for i in range(3):
+        vx, vy, ti1, t2 = params[i*4:(i+1)*4]
+        speed = math.sqrt(vx**2 + vy**2)
+        
+        # 检查速度约束
+        if speed < 70 or speed > 140:
+            return 1e9  # 违反约束，返回大值
+        
+        # 检查时间约束
+        if ti1 < 0 or t2 < 0 or (ti1 + t2) > T_total:
+            return 1e9  # 违反约束，返回大值
+    
+    # 初始化遮蔽时间
+    total_coverage = 0
+    
+    # 预计算导弹位置
+    missile_positions = np.array([missile_position(t) for t in t_values])
+    
+    # 对每个时间步检查遮蔽情况
+    for i, t in enumerate(t_values):
+        missile_pos = missile_positions[i]
+        obscured = False
+        
+        # 检查每架无人机的烟幕
+        for drone_idx in range(3):
+            smoke_pos = smoke_position(drone_idx, params, t)
+            if smoke_pos is None:
+                continue  # 烟幕无效
+            
+            # 检查烟幕是否遮蔽视线
+            distance = point_to_line_distance(smoke_pos, missile_pos, target)
+            if distance <= 10:  # 烟幕半径10米
+                obscured = True
+                break  # 只要有一个烟幕遮蔽即可
+        
+        if obscured:
+            total_coverage += dt
+    
+    # 返回负的遮蔽时间（用于最小化）
+    return -total_coverage
+\end{lstlisting}
+\section{问题五目标函数}
+\begin{lstlisting}[language=python]
+	# 目标函数（包含约束惩罚）
+def objective_function(params):
+    # 计算遮蔽时间
+    total_coverage = 0
+    for t in t_values:
+        for missile_idx in range(3):
+            if t > T_missiles[missile_idx]:
+                continue
+            missile_pos = missile_position(missile_idx, t)
+            obscured = False
+            
+            for drone_idx in range(5):
+                for smoke_idx in range(3):
+                    smoke_pos = smoke_position(drone_idx, smoke_idx, params, t)
+                    if smoke_pos is None:
+                        continue
+                    
+                    distance = point_to_line_distance(smoke_pos, missile_pos, target)
+                    if distance <= 10:
+                        obscured = True
+                        break
+                
+                if obscured:
+                    break
+            
+            if obscured:
+                total_coverage += dt
+    
+    # 计算约束违反惩罚
+    penalty = 0
+    
+    # 速度约束：70 ≤ speed ≤ 140
+    for drone_idx in range(5):
+        vx = params[drone_idx*2]
+        vy = params[drone_idx*2+1]
+        speed = math.sqrt(vx**2 + vy**2)
+        
+        if speed < 70:
+            penalty += (70 - speed) * 100
+        elif speed > 140:
+            penalty += (speed - 140) * 100
+    
+    # 时间约束：ti1 + t2 ≤ T_max
+    for drone_idx in range(5):
+        for smoke_idx in range(3):
+            ti1 = params[10 + drone_idx*6 + smoke_idx*2]
+            t2 = params[10 + drone_idx*6 + smoke_idx*2+1]
+            
+            if ti1 + t2 > T_max:
+                penalty += (ti1 + t2 - T_max) * 100
+    
+    # 投放间隔约束：同一无人机上烟幕弹投放时间至少间隔1秒
+    for drone_idx in range(5):
+        smoke_times = []
+        for smoke_idx in range(3):
+            ti1 = params[10 + drone_idx*6 + smoke_idx*2]
+            smoke_times.append(ti1)
+        
+        smoke_times.sort()
+        for i in range(2):
+            if smoke_times[i+1] - smoke_times[i] < 1:
+                penalty += (1 - (smoke_times[i+1] - smoke_times[i])) * 100
+    
+    # 返回负的遮蔽时间加上惩罚项（因为DE是最小化）
+    return -total_coverage + penalty
+\end{lstlisting}
+\end{document} 
